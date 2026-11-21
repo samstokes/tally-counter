@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+
+/* Tailwind v4 dropped v3's pointer cursor on buttons; keep the original feel. */
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
