@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 type Player = { id: number; name: string; count: number };
 
@@ -7,14 +7,78 @@ type PlayerCounterProps = {
   onIncrement: (playerId: number, value: number) => void;
   onReset: (playerId: number) => void;
   onRemove: (playerId: number) => void;
+  onRename: (playerId: number, name: string) => void;
 };
 
-const PlayerCounter = ({ player, onIncrement, onReset, onRemove }: PlayerCounterProps) => {
+const PlayerName = ({ name, onRename }: { name: string; onRename: (name: string) => void }) => {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Set when editing ends via Enter/Escape, so the blur fired as the input
+  // unmounts doesn't commit (or re-commit) the draft.
+  const doneRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editing]);
+
+  const startEditing = () => {
+    setDraft(name);
+    doneRef.current = false;
+    setEditing(true);
+  };
+
+  const commit = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    const trimmed = draft.trim();
+    if (trimmed && trimmed !== name) onRename(trimmed);
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <input
+        ref={inputRef}
+        type="text"
+        value={draft}
+        onInput={(e) => setDraft(e.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+          else if (e.key === 'Escape') {
+            doneRef.current = true;
+            setEditing(false);
+          }
+        }}
+        aria-label="Player name"
+        className="flex-1 min-w-0 mr-2 text-xl font-bold border border-gray-300 rounded-lg px-2 py-0.5"
+      />
+    );
+  }
+
+  return (
+    <button
+      onClick={startEditing}
+      title="Edit name"
+      className="flex-1 min-w-0 mr-2 flex items-center gap-2 text-left group"
+    >
+      <h2 className="text-xl font-bold truncate">{name}</h2>
+      <span aria-hidden="true" className="text-gray-400 group-hover:text-gray-600">✎</span>
+      <span className="sr-only">Edit name</span>
+    </button>
+  );
+};
+
+const PlayerCounter = ({ player, onIncrement, onReset, onRemove, onRename }: PlayerCounterProps) => {
   return (
     <div className="bg-white rounded-xl shadow-lg overflow-hidden mb-6">
       <div className="p-4">
         <div className="flex justify-between items-center mb-2">
-          <h2 className="text-xl font-bold">{player.name}</h2>
+          <PlayerName name={player.name} onRename={(name) => onRename(player.id, name)} />
           <button 
             onClick={() => onRemove(player.id)}
             className="text-red-500 hover:text-red-700"
@@ -119,6 +183,14 @@ export const TallyCounter = () => {
     }
   };
 
+  const handleRenamePlayer = (playerId: number, name: string) => {
+    setPlayers(prevPlayers =>
+      prevPlayers.map(player =>
+        player.id === playerId ? { ...player, name } : player
+      )
+    );
+  };
+
   const handleRemovePlayer = (playerId: number) => {
     setPlayers(prevPlayers =>
       prevPlayers.filter(player => player.id !== playerId)
@@ -160,6 +232,7 @@ export const TallyCounter = () => {
             onIncrement={handleIncrement}
             onReset={handleReset}
             onRemove={handleRemovePlayer}
+            onRename={handleRenamePlayer}
           />
         ))}
         
